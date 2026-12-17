@@ -1,76 +1,354 @@
-const WORKER_URL = 'https://passkey-gas.ectorliu.workers.dev/';
-
-async function callWorker(payload) {
-  const res = await fetch(WORKER_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-  if (!data.ok) throw new Error(data.error || 'Worker 請求失敗');
-  return data;
-}
-
-// 註冊時：先拿 challenge -> 建 Passkey -> 匯出 SPKI 公鑰 -> 交給 Worker 存 GAS
-async function registerWithWorker() {
-  const userName = document.getElementById('username').value.trim() || 'demo@example.com';
-  const { challenge } = await callWorker({ action: 'get_challenge', purpose: 'register', userName });
-
-  const cred = await navigator.credentials.create({
-    publicKey: {
-      challenge: base64UrlToBuf(challenge),
-      rp: { name: 'Passkey + Worker + GAS' },
-      user: {
-        id: randomBytes(16),
-        name: userName,
-        displayName: userName
-      },
-      pubKeyCredParams: [
-        { type: 'public-key', alg: -7 },
-        { type: 'public-key', alg: -257 }
-      ],
-      authenticatorSelection: { userVerification: 'preferred' },
-      timeout: 60000
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Passkey 測試（GitHub Pages + Worker + GAS）</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #059669;
+      --danger: #dc2626;
+      --border: #d1d5db;
     }
-  });
-
-  // 取得 SPKI 公鑰（ArrayBuffer -> Base64URL）
-  const spkiBuf = cred.response.getPublicKey ? cred.response.getPublicKey() : null;
-  if (!spkiBuf) throw new Error('此瀏覽器不支援 cred.response.getPublicKey()');
-
-  const data = await callWorker({
-    action: 'register_verify',
-    challenge,
-    id: bufToBase64Url(cred.rawId),
-    userName,
-    publicKeySpki: bufToBase64Url(spkiBuf),
-    alg: -7,
-    signCount: 0
-  });
-  return data.list;
-}
-
-// 登入時：先拿 challenge -> 簽署 assertion -> 交給 Worker 驗公鑰簽章並核銷 challenge
-async function loginWithWorker(savedCreds) {
-  const { challenge } = await callWorker({ action: 'get_challenge', purpose: 'login' });
-
-  const assertion = await navigator.credentials.get({
-    publicKey: {
-      challenge: base64UrlToBuf(challenge),
-      allowCredentials: savedCreds.map(c => ({ id: base64UrlToBuf(c.id), type: 'public-key' })),
-      userVerification: 'preferred',
-      timeout: 60000
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
     }
-  });
-
-  return await callWorker({
-    action: 'login_verify',
-    challenge,
-    assertion: {
-      id: bufToBase64Url(assertion.rawId),
-      clientDataJSON: bufToBase64Url(assertion.response.clientDataJSON),
-      authenticatorData: bufToBase64Url(assertion.response.authenticatorData),
-      signature: bufToBase64Url(assertion.response.signature)
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
     }
-  });
-}
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+    }
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    button {
+      padding: 12px 14px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+      transition: opacity 0.15s, background 0.15s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.btn-success { background: var(--success); }
+    button.btn-secondary { background: #4b5563; }
+    button.btn-danger { background: var(--danger); }
+    .section-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin: 16px 0 8px;
+    }
+    #credList {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fafafa;
+      font-size: 0.88rem;
+    }
+    #credList li {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e5e7eb;
+      word-break: break-all;
+    }
+    #credList li:last-child { border-bottom: none; }
+    #logBox {
+      background: #111827;
+      color: #e5e7eb;
+      padding: 12px;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Passkey 登入測試</h1>
+    <p class="subtitle">架構：GitHub Pages → Cloudflare Worker → Google Apps Script</p>
+
+    <label for="username">帳號（Email 或識別名稱）</label>
+    <input type="text" id="username" value="demo@example.com" placeholder="例如：user@example.com" />
+
+    <div class="btn-group">
+      <button id="btnRegister">註冊 Passkey</button>
+      <button id="btnLogin" class="btn-success">使用 Passkey 登入</button>
+      <button id="btnList" class="btn-secondary">重新整理憑證清單</button>
+      <button id="btnClear" class="btn-danger">清除測試憑證</button>
+    </div>
+
+    <div class="section-title">已註冊的憑證清單（<span id="credCount">0</span>）</div>
+    <ul id="credList"><li>尚無資料</li></ul>
+
+    <div class="section-title">執行日誌</div>
+    <div id="logBox">等待操作...</div>
+  </div>
+
+  <script>
+    // 請確認結尾斜線與 Cloudflare Worker 實際網址一致
+    const WORKER_URL = 'https://passkey-gas.ectorliu.workers.dev/';
+
+    let cachedCreds = [];
+
+    function log(msg, isError = false) {
+      const box = document.getElementById('logBox');
+      const time = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+      const prefix = isError ? '❌' : 'ℹ️';
+      const line = `[${time}] ${prefix} ${msg}`;
+      box.textContent = box.textContent === '等待操作...'
+        ? line
+        : `${line}\n${box.textContent}`;
+    }
+
+    function setButtonsDisabled(disabled) {
+      document.querySelectorAll('button').forEach(btn => { btn.disabled = disabled; });
+    }
+
+    function randomBytes(len) {
+      const arr = new Uint8Array(len);
+      crypto.getRandomValues(arr);
+      return arr;
+    }
+
+    function bufToBase64Url(buf) {
+      const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function base64UrlToBuf(b64u) {
+      const pad = '='.repeat((4 - (b64u.length % 4)) % 4);
+      const b64 = (b64u + pad).replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    async function callWorker(payload) {
+      const res = await fetch(WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        throw new Error(`Worker 回傳非 JSON（HTTP ${res.status}）：${text.slice(0, 120)}`);
+      }
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Worker 請求失敗 (HTTP ${res.status})`);
+      }
+      return data;
+    }
+
+    function renderCredList(list) {
+      cachedCreds = Array.isArray(list) ? list : [];
+      document.getElementById('credCount').textContent = cachedCreds.length;
+      const ul = document.getElementById('credList');
+      if (cachedCreds.length === 0) {
+        ul.innerHTML = '<li>尚無已註冊的憑證</li>';
+        return;
+      }
+      ul.innerHTML = cachedCreds.map(c => (
+        `<li><strong>${escapeHtml(c.userName || '')}</strong><br>` +
+        `ID: ${escapeHtml(c.id)}<br>` +
+        `Alg: ${escapeHtml(String(c.alg ?? -7))} | signCount: ${escapeHtml(String(c.signCount ?? 0))}</li>`
+      )).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    async function loadCredentials() {
+      const data = await callWorker({ action: 'list_credentials' });
+      renderCredList(data.list);
+      log(`已讀取 ${cachedCreds.length} 筆憑證`);
+      return cachedCreds;
+    }
+
+    async function registerWithWorker() {
+      if (!window.PublicKeyCredential) {
+        throw new Error('此瀏覽器不支援 WebAuthn / Passkey');
+      }
+      const userName = document.getElementById('username').value.trim() || 'demo@example.com';
+      log(`向 Worker 取得註冊用 challenge (${userName})...`);
+      const { challenge } = await callWorker({
+        action: 'get_challenge',
+        purpose: 'register',
+        userName
+      });
+
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge: base64UrlToBuf(challenge),
+          rp: { name: 'Passkey + Worker + GAS' },
+          user: {
+            id: randomBytes(16),
+            name: userName,
+            displayName: userName
+          },
+          pubKeyCredParams: [
+            { type: 'public-key', alg: -7 },   // ES256
+            { type: 'public-key', alg: -257 }  // RS256
+          ],
+          authenticatorSelection: { userVerification: 'preferred' },
+          timeout: 60000
+        }
+      });
+
+      const spkiBuf = cred.response.getPublicKey ? cred.response.getPublicKey() : null;
+      if (!spkiBuf) {
+        throw new Error('此瀏覽器不支援 cred.response.getPublicKey()');
+      }
+      const alg = cred.response.getPublicKeyAlgorithm
+        ? cred.response.getPublicKeyAlgorithm()
+        : -7;
+
+      const data = await callWorker({
+        action: 'register_verify',
+        challenge,
+        id: bufToBase64Url(cred.rawId),
+        userName,
+        publicKeySpki: bufToBase64Url(spkiBuf),
+        alg,
+        signCount: 0
+      });
+
+      renderCredList(data.list);
+      log(`註冊成功！帳號：${userName}，alg: ${alg}`);
+    }
+
+    async function loginWithWorker() {
+      if (!window.PublicKeyCredential) {
+        throw new Error('此瀏覽器不支援 WebAuthn / Passkey');
+      }
+      if (cachedCreds.length === 0) {
+        await loadCredentials();
+      }
+      if (cachedCreds.length === 0) {
+        throw new Error('尚無已註冊的 Passkey 憑證，請先註冊');
+      }
+
+      log('向 Worker 取得登入用 challenge...');
+      const { challenge } = await callWorker({
+        action: 'get_challenge',
+        purpose: 'login'
+      });
+
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge: base64UrlToBuf(challenge),
+          allowCredentials: cachedCreds.map(c => ({
+            id: base64UrlToBuf(c.id),
+            type: 'public-key'
+          })),
+          userVerification: 'preferred',
+          timeout: 60000
+        }
+      });
+
+      const res = await callWorker({
+        action: 'login_verify',
+        challenge,
+        assertion: {
+          id: bufToBase64Url(assertion.rawId),
+          clientDataJSON: bufToBase64Url(assertion.response.clientDataJSON),
+          authenticatorData: bufToBase64Url(assertion.response.authenticatorData),
+          signature: bufToBase64Url(assertion.response.signature)
+        }
+      });
+
+      log(`✅ 登入驗章通過！帳號：${res.userName}，newSignCount: ${res.newSignCount}`);
+      await loadCredentials();
+    }
+
+    async function clearCredentials() {
+      const data = await callWorker({ action: 'clear_credentials' });
+      renderCredList(data.list);
+      log('已清除所有測試憑證');
+    }
+
+    async function runTask(fn) {
+      setButtonsDisabled(true);
+      try {
+        await fn();
+      } catch (err) {
+        log(err.message || String(err), true);
+      } finally {
+        setButtonsDisabled(false);
+      }
+    }
+
+    document.getElementById('btnRegister').addEventListener('click', () => runTask(registerWithWorker));
+    document.getElementById('btnLogin').addEventListener('click', () => runTask(loginWithWorker));
+    document.getElementById('btnList').addEventListener('click', () => runTask(loadCredentials));
+    document.getElementById('btnClear').addEventListener('click', () => runTask(clearCredentials));
+
+    // 載入頁面時自動嘗試讀取憑證清單
+    runTask(loadCredentials);
+  </script>
+</body>
+</html>
