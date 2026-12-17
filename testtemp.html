@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>外部頂層 Passkey + GAS 後端</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; line-height: 1.5; }
+    button { padding: 10px 16px; margin: 6px 6px 6px 0; font-size: 15px; cursor: pointer; }
+    input { padding: 8px 10px; font-size: 15px; width: 220px; }
+    pre { background: #111827; color: #e5e7eb; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; }
+    .meta { background: #f3f4f6; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2>外部頂層 Passkey + GAS 後端 PoC</h2>
+  <div class="meta" id="envInfo"></div>
+
+  <div>
+    <label>測試帳號：<input id="username" value="demo@example.com" /></label>
+  </div>
+
+  <div>
+    <button onclick="registerPasskey()">1. 註冊 Passkey 並存 GAS</button>
+    <button onclick="loginPasskey()">2. 登入驗證 Passkey</button>
+    <button onclick="refreshList()">重新載入清單</button>
+    <button onclick="resetAll()">清除測試資料</button>
+  </div>
+
+  <h3>GAS 儲存的 Credential IDs</h3>
+  <pre id="credList">[]</pre>
+
+  <h3>執行紀錄</h3>
+  <pre id="log">準備就緒。</pre>
+
+  <script>
+    // 換成你的 GAS Web App 部署網址 (/exec)
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbx-CEL3UO0G_VQqVo6owWrknjhDbdr1trOio8-jsEqcVkBfK6XBZsFxuxg4FuqV1S3z/exec';
+    let savedCreds = [];
+
+    function logMsg(title, obj) {
+      const time = new Date().toLocaleTimeString();
+      const body = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+      document.getElementById('log').textContent = `[${time}] ${title}\n${body}`;
+    }
+
+    function randomBytes(len = 32) {
+      const arr = new Uint8Array(len);
+      crypto.getRandomValues(arr);
+      return arr;
+    }
+
+    function bufToBase64Url(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let str = '';
+      for (let i = 0; i < bytes.byteLength; i++) str += String.fromCharCode(bytes[i]);
+      return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function base64UrlToBuf(base64url) {
+      const pad = '='.repeat((4 - (base64url.length % 4)) % 4);
+      const base64 = (base64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+      const raw = atob(base64);
+      const arr = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+      return arr.buffer;
+    }
+
+    async function callGas(payload) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 避開 CORS 預檢
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'GAS 回傳失敗');
+      return data;
+    }
+
+    async function checkEnv() {
+      const isTop = window.self === window.top;
+      let platformUV = '未知';
+      if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+        platformUV = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      }
+      document.getElementById('envInfo').innerHTML =
+        `<b>Origin:</b> ${location.origin}<br>` +
+        `<b>Top-level (非 iframe):</b> ${isTop}｜<b>本機生物/PIN驗證器:</b> ${platformUV}`;
+    }
+
+    async function refreshList() {
+      try {
+        const data = await callGas({ action: 'list' });
+        savedCreds = data.list || [];
+        document.getElementById('credList').textContent = JSON.stringify(savedCreds, null, 2);
+        logMsg('已從 GAS 載入清單', `共 ${savedCreds.length} 筆`);
+      } catch (err) {
+        logMsg('載入失敗', err.message || String(err));
+      }
+    }
+
+    async function registerPasskey() {
+      try {
+        const userName = document.getElementById('username').value.trim() || 'demo-user';
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge: randomBytes(32),
+            rp: { name: 'External Passkey + GAS' },
+            user: {
+              id: randomBytes(16),
+              name: userName,
+              displayName: userName
+            },
+            pubKeyCredParams: [
+              { type: 'public-key', alg: -7 },
+              { type: 'public-key', alg: -257 }
+            ],
+            authenticatorSelection: { userVerification: 'preferred' },
+            timeout: 60000
+          }
+        });
+
+        const credId = bufToBase64Url(cred.rawId);
+        const data = await callGas({ action: 'save', id: credId, userName });
+        savedCreds = data.list || [];
+        document.getElementById('credList').textContent = JSON.stringify(savedCreds, null, 2);
+        logMsg('Passkey 註冊成功並已寫入 GAS', { id: credId, userName });
+      } catch (err) {
+        logMsg('註冊失敗', { name: err.name, message: err.message });
+      }
+    }
+
+    async function loginPasskey() {
+      try {
+        if (!savedCreds.length) {
+          logMsg('尚無已存憑證', '請先註冊 Passkey 或按「重新載入清單」。');
+          return;
+        }
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge: randomBytes(32),
+            allowCredentials: savedCreds.map(c => ({
+              id: base64UrlToBuf(c.id),
+              type: 'public-key'
+            })),
+            userVerification: 'preferred',
+            timeout: 60000
+          }
+        });
+        logMsg('Passkey 登入驗證成功', {
+          id: bufToBase64Url(assertion.rawId),
+          clientDataJSON: new TextDecoder().decode(assertion.response.clientDataJSON)
+        });
+      } catch (err) {
+        logMsg('登入失敗', { name: err.name, message: err.message });
+      }
+    }
+
+    async function resetAll() {
+      try {
+        const data = await callGas({ action: 'clear' });
+        savedCreds = data.list || [];
+        document.getElementById('credList').textContent = '[]';
+        logMsg('已清除 GAS 資料', 'OK');
+      } catch (err) {
+        logMsg('清除失敗', err.message || String(err));
+      }
+    }
+
+    checkEnv();
+    refreshList();
+  </script>
+</body>
+</html>
