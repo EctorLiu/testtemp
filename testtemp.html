@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Passkey 測試（GitHub Pages + Worker + GAS）</title>
+  <title>Passkey 登入測試</title>
   <style>
     :root {
+      --font-scale: 1;
       --bg: #f4f6f9;
       --card: #ffffff;
       --text: #1f2937;
@@ -13,145 +14,217 @@
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
       --success: #059669;
+      --secondary: #4b5563;
       --danger: #dc2626;
       --border: #d1d5db;
+    }
+    html {
+      font-size: calc(16px * var(--font-scale));
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px;
+      padding: 4.5rem 1rem 1.5rem;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
+      font-size: 1rem;
+    }
+    .font-switcher {
+      position: fixed;
+      top: 0.75rem;
+      right: 0.75rem;
+      z-index: 50;
+      display: inline-flex;
+      gap: 0.25rem;
+      padding: 0.25rem;
+      border-radius: 0.5rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    .font-switcher button {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.875rem;
+      border-radius: 0.375rem;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .font-switcher button.active {
+      background: var(--primary);
+      color: #fff;
     }
     .container {
-      max-width: 640px;
+      max-width: 42rem;
       margin: 0 auto;
       background: var(--card);
-      border-radius: 12px;
-      padding: 24px;
+      border-radius: 0.75rem;
+      padding: 1.5rem;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
     }
-    h1 {
-      margin: 0 0 8px;
-      font-size: 1.4rem;
-    }
-    .subtitle {
-      margin: 0 0 20px;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-    label {
-      display: block;
-      font-weight: 600;
-      margin-bottom: 6px;
-      font-size: 0.95rem;
-    }
+    h1 { margin: 0 0 0.5rem; font-size: 1.4rem; }
+    .subtitle { margin: 0 0 1.25rem; color: var(--muted); font-size: 0.92rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.4rem; font-size: 0.95rem; }
     input[type="text"] {
       width: 100%;
-      padding: 12px;
+      padding: 0.75rem;
       font-size: 1rem;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      margin-bottom: 16px;
+      border-radius: 0.5rem;
+      margin-bottom: 1rem;
     }
     .btn-group {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 20px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.625rem;
+      margin-bottom: 1.25rem;
     }
-    button {
-      padding: 12px 14px;
-      font-size: 0.98rem;
+    button.action-btn {
+      padding: 0.75rem 0.875rem;
+      font-size: 0.95rem;
       font-weight: 600;
       border: none;
-      border-radius: 8px;
+      border-radius: 0.5rem;
       cursor: pointer;
       color: #fff;
       background: var(--primary);
-      transition: opacity 0.15s, background 0.15s;
     }
-    button:hover { background: var(--primary-hover); }
+    button.action-btn:hover { background: var(--primary-hover); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
-    button.btn-success { background: var(--success); }
-    button.btn-secondary { background: #4b5563; }
-    button.btn-danger { background: var(--danger); }
-    .section-title {
-      font-weight: 600;
-      font-size: 0.95rem;
-      margin: 16px 0 8px;
-    }
+    .btn-success { background: var(--success) !important; }
+    .btn-secondary { background: var(--secondary) !important; }
+    .btn-danger { background: var(--danger) !important; }
+    .section-title { font-weight: 600; font-size: 0.95rem; margin: 1rem 0 0.5rem; }
     #credList {
       list-style: none;
       padding: 0;
-      margin: 0 0 16px;
+      margin: 0 0 1rem;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 0.5rem;
       background: #fafafa;
-      font-size: 0.88rem;
+      font-size: 0.875rem;
     }
     #credList li {
-      padding: 10px 12px;
+      padding: 0.625rem 0.75rem;
       border-bottom: 1px solid #e5e7eb;
       word-break: break-all;
     }
     #credList li:last-child { border-bottom: none; }
+    .cred-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.2rem; }
     #logBox {
       background: #111827;
       color: #e5e7eb;
-      padding: 12px;
-      border-radius: 8px;
+      padding: 0.75rem;
+      border-radius: 0.5rem;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.82rem;
       white-space: pre-wrap;
       word-break: break-all;
-      max-height: 260px;
+      max-height: 16rem;
       overflow-y: auto;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(17, 24, 39, 0.55);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 26rem;
+      background: var(--card);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+    }
+    .modal-title { margin: 0 0 0.5rem; font-size: 1.1rem; font-weight: 700; }
+    .modal-body { margin: 0 0 1.25rem; font-size: 0.95rem; color: var(--text); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+    @media (max-width: 36rem) {
+      .container { padding: 1rem; }
+      .btn-group { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
+  <div class="font-switcher" role="group" aria-label="字級切換">
+    <button type="button" data-scale="0.9">小</button>
+    <button type="button" data-scale="1" class="active">中</button>
+    <button type="button" data-scale="1.15">大</button>
+  </div>
+
   <div class="container">
     <h1>Passkey 登入測試</h1>
-    <p class="subtitle">架構：GitHub Pages → Cloudflare Worker → Google Apps Script</p>
+    <p class="subtitle">GitHub Pages → Cloudflare Worker → Google Apps Script</p>
 
     <label for="username">帳號（Email 或識別名稱）</label>
-    <input type="text" id="username" value="demo@example.com" placeholder="例如：user@example.com" />
+    <input type="text" id="username" value="demo@example.com" />
 
     <div class="btn-group">
-      <button id="btnRegister">註冊 Passkey</button>
-      <button id="btnLogin" class="btn-success">使用 Passkey 登入</button>
-      <button id="btnList" class="btn-secondary">重新整理憑證清單</button>
-      <button id="btnClear" class="btn-danger">清除測試憑證</button>
+      <button type="button" id="btnRegister" class="action-btn">註冊 Passkey</button>
+      <button type="button" id="btnLogin" class="action-btn btn-success">使用 Passkey 登入</button>
+      <button type="button" id="btnList" class="action-btn btn-secondary">重新整理憑證清單</button>
+      <button type="button" id="btnClear" class="action-btn btn-danger">清除測試憑證</button>
     </div>
 
     <div class="section-title">已註冊的憑證清單（<span id="credCount">0</span>）</div>
-    <ul id="credList"><li>尚無資料</li></ul>
+    <ul id="credList"></ul>
 
     <div class="section-title">執行日誌</div>
     <div id="logBox">等待操作...</div>
   </div>
 
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <h2 id="modalTitle" class="modal-title">確認操作</h2>
+      <p id="modalMessage" class="modal-body"></p>
+      <div class="modal-actions">
+        <button type="button" id="modalCancel" class="action-btn btn-secondary">取消</button>
+        <button type="button" id="modalOk" class="action-btn btn-danger">確定清除</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // 請確認結尾斜線與 Cloudflare Worker 實際網址一致
-    const WORKER_URL = 'https://passkey-gas.ectorliu.workers.dev/';
+    // 手動調整參數集中區（資安警告：前端不得存放 HMAC 密鑰）
+    const APP_CONFIG = Object.freeze({
+      WORKER_URL: 'https://passkey-gas.ectorliu.workers.dev/', // 字串，需含結尾斜線或有效 HTTPS 端點
+      RP_NAME: 'Passkey + Worker + GAS', // 字串，WebAuthn RP 顯示名稱
+      TIMEOUT_MS: 60000, // 毫秒，WebAuthn 逾時
+      TIME_ZONE: 'Asia/Taipei' // IANA 時區，固定輸出 YYYY/MM/DD HH:mm:ss
+    });
 
     let cachedCreds = [];
+    let hasLog = false;
+
+    function formatTaipeiTime(date = new Date()) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: APP_CONFIG.TIME_ZONE,
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+        hour12: false
+      }).formatToParts(date);
+      const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      return `${map.year}/${map.month}/${map.day} ${map.hour}:${map.minute}:${map.second}`;
+    }
 
     function log(msg, isError = false) {
       const box = document.getElementById('logBox');
-      const time = new Date().toLocaleTimeString('zh-TW', { hour12: false });
-      const prefix = isError ? '❌' : 'ℹ️';
-      const line = `[${time}] ${prefix} ${msg}`;
-      box.textContent = box.textContent === '等待操作...'
-        ? line
-        : `${line}\n${box.textContent}`;
+      const line = `[${formatTaipeiTime()}] ${isError ? 'ERR' : 'OK'} ${msg}`;
+      box.textContent = hasLog ? `${line}\n${box.textContent}` : line;
+      hasLog = true;
     }
 
     function setButtonsDisabled(disabled) {
-      document.querySelectorAll('button').forEach(btn => { btn.disabled = disabled; });
+      document.querySelectorAll('.action-btn').forEach(btn => { btn.disabled = disabled; });
     }
 
     function randomBytes(len) {
@@ -163,38 +236,31 @@
     function bufToBase64Url(buf) {
       const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
       let bin = '';
-      for (let i = 0; i < bytes.length; i++) {
-        bin += String.fromCharCode(bytes[i]);
-      }
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
       return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     }
 
     function base64UrlToBuf(b64u) {
       const pad = '='.repeat((4 - (b64u.length % 4)) % 4);
-      const b64 = (b64u + pad).replace(/-/g, '+').replace(/_/g, '/');
-      const bin = atob(b64);
+      const bin = atob((b64u + pad).replace(/-/g, '+').replace(/_/g, '/'));
       const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) {
-        bytes[i] = bin.charCodeAt(i);
-      }
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       return bytes;
     }
 
     async function callWorker(payload) {
-      const res = await fetch(WORKER_URL, {
+      const res = await fetch(APP_CONFIG.WORKER_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-
       const text = await res.text();
       let data;
       try {
         data = JSON.parse(text);
-      } catch (e) {
-        throw new Error(`Worker 回傳非 JSON（HTTP ${res.status}）：${text.slice(0, 120)}`);
+      } catch (_) {
+        throw new Error(`Worker 回傳非 JSON (HTTP ${res.status}): ${text.slice(0, 120)}`);
       }
-
       if (!res.ok || !data.ok) {
         throw new Error(data.error || `Worker 請求失敗 (HTTP ${res.status})`);
       }
@@ -203,23 +269,53 @@
 
     function renderCredList(list) {
       cachedCreds = Array.isArray(list) ? list : [];
-      document.getElementById('credCount').textContent = cachedCreds.length;
+      document.getElementById('credCount').textContent = String(cachedCreds.length);
       const ul = document.getElementById('credList');
+      ul.replaceChildren();
+
       if (cachedCreds.length === 0) {
-        ul.innerHTML = '<li>尚無已註冊的憑證</li>';
+        const li = document.createElement('li');
+        li.textContent = '尚無已註冊的憑證';
+        ul.appendChild(li);
         return;
       }
-      ul.innerHTML = cachedCreds.map(c => (
-        `<li><strong>${escapeHtml(c.userName || '')}</strong><br>` +
-        `ID: ${escapeHtml(c.id)}<br>` +
-        `Alg: ${escapeHtml(String(c.alg ?? -7))} | signCount: ${escapeHtml(String(c.signCount ?? 0))}</li>`
-      )).join('');
+
+      cachedCreds.forEach(c => {
+        const li = document.createElement('li');
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = c.userName || '';
+        const idEl = document.createElement('div');
+        idEl.className = 'cred-meta';
+        idEl.textContent = `ID: ${c.id || ''}`;
+        const metaEl = document.createElement('div');
+        metaEl.className = 'cred-meta';
+        metaEl.textContent = `Alg: ${c.alg ?? -7} | signCount: ${c.signCount ?? 0}`;
+        li.append(nameEl, idEl, metaEl);
+        ul.appendChild(li);
+      });
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[s]));
+    function openConfirmModal(title, message) {
+      return new Promise(resolve => {
+        const modal = document.getElementById('confirmModal');
+        const okBtn = document.getElementById('modalOk');
+        const cancelBtn = document.getElementById('modalCancel');
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalMessage').textContent = message;
+        modal.classList.add('open');
+
+        const cleanup = result => {
+          modal.classList.remove('open');
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          resolve(result);
+        };
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+      });
     }
 
     async function loadCredentials() {
@@ -230,42 +326,27 @@
     }
 
     async function registerWithWorker() {
-      if (!window.PublicKeyCredential) {
-        throw new Error('此瀏覽器不支援 WebAuthn / Passkey');
-      }
+      if (!window.PublicKeyCredential) throw new Error('此瀏覽器不支援 WebAuthn / Passkey');
       const userName = document.getElementById('username').value.trim() || 'demo@example.com';
-      log(`向 Worker 取得註冊用 challenge (${userName})...`);
-      const { challenge } = await callWorker({
-        action: 'get_challenge',
-        purpose: 'register',
-        userName
-      });
+      const { challenge } = await callWorker({ action: 'get_challenge', purpose: 'register', userName });
 
       const cred = await navigator.credentials.create({
         publicKey: {
           challenge: base64UrlToBuf(challenge),
-          rp: { name: 'Passkey + Worker + GAS' },
-          user: {
-            id: randomBytes(16),
-            name: userName,
-            displayName: userName
-          },
+          rp: { name: APP_CONFIG.RP_NAME },
+          user: { id: randomBytes(16), name: userName, displayName: userName },
           pubKeyCredParams: [
-            { type: 'public-key', alg: -7 },   // ES256
-            { type: 'public-key', alg: -257 }  // RS256
+            { type: 'public-key', alg: -7 },
+            { type: 'public-key', alg: -257 }
           ],
           authenticatorSelection: { userVerification: 'preferred' },
-          timeout: 60000
+          timeout: APP_CONFIG.TIMEOUT_MS
         }
       });
 
       const spkiBuf = cred.response.getPublicKey ? cred.response.getPublicKey() : null;
-      if (!spkiBuf) {
-        throw new Error('此瀏覽器不支援 cred.response.getPublicKey()');
-      }
-      const alg = cred.response.getPublicKeyAlgorithm
-        ? cred.response.getPublicKeyAlgorithm()
-        : -7;
+      if (!spkiBuf) throw new Error('此瀏覽器不支援 cred.response.getPublicKey()');
+      const alg = cred.response.getPublicKeyAlgorithm ? cred.response.getPublicKeyAlgorithm() : -7;
 
       const data = await callWorker({
         action: 'register_verify',
@@ -278,35 +359,21 @@
       });
 
       renderCredList(data.list);
-      log(`註冊成功！帳號：${userName}，alg: ${alg}`);
+      log(`註冊成功：${userName} (alg=${alg})`);
     }
 
     async function loginWithWorker() {
-      if (!window.PublicKeyCredential) {
-        throw new Error('此瀏覽器不支援 WebAuthn / Passkey');
-      }
-      if (cachedCreds.length === 0) {
-        await loadCredentials();
-      }
-      if (cachedCreds.length === 0) {
-        throw new Error('尚無已註冊的 Passkey 憑證，請先註冊');
-      }
+      if (!window.PublicKeyCredential) throw new Error('此瀏覽器不支援 WebAuthn / Passkey');
+      if (cachedCreds.length === 0) await loadCredentials();
+      if (cachedCreds.length === 0) throw new Error('尚無已註冊的 Passkey 憑證');
 
-      log('向 Worker 取得登入用 challenge...');
-      const { challenge } = await callWorker({
-        action: 'get_challenge',
-        purpose: 'login'
-      });
-
+      const { challenge } = await callWorker({ action: 'get_challenge', purpose: 'login' });
       const assertion = await navigator.credentials.get({
         publicKey: {
           challenge: base64UrlToBuf(challenge),
-          allowCredentials: cachedCreds.map(c => ({
-            id: base64UrlToBuf(c.id),
-            type: 'public-key'
-          })),
+          allowCredentials: cachedCreds.map(c => ({ id: base64UrlToBuf(c.id), type: 'public-key' })),
           userVerification: 'preferred',
-          timeout: 60000
+          timeout: APP_CONFIG.TIMEOUT_MS
         }
       });
 
@@ -321,11 +388,16 @@
         }
       });
 
-      log(`✅ 登入驗章通過！帳號：${res.userName}，newSignCount: ${res.newSignCount}`);
+      log(`登入驗章通過：${res.userName} (newSignCount=${res.newSignCount})`);
       await loadCredentials();
     }
 
     async function clearCredentials() {
+      const confirmed = await openConfirmModal(
+        '清除測試憑證',
+        '確定要清除所有已註冊的測試 Passkey 憑證嗎？此操作無法復原。'
+      );
+      if (!confirmed) return;
       const data = await callWorker({ action: 'clear_credentials' });
       renderCredList(data.list);
       log('已清除所有測試憑證');
@@ -342,12 +414,20 @@
       }
     }
 
+    document.querySelectorAll('.font-switcher button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const scale = btn.dataset.scale || '1';
+        document.documentElement.style.setProperty('--font-scale', scale);
+        document.querySelectorAll('.font-switcher button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
     document.getElementById('btnRegister').addEventListener('click', () => runTask(registerWithWorker));
     document.getElementById('btnLogin').addEventListener('click', () => runTask(loginWithWorker));
     document.getElementById('btnList').addEventListener('click', () => runTask(loadCredentials));
     document.getElementById('btnClear').addEventListener('click', () => runTask(clearCredentials));
 
-    // 載入頁面時自動嘗試讀取憑證清單
     runTask(loadCredentials);
   </script>
 </body>
