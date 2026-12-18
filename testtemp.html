@@ -254,6 +254,10 @@
     <div class="modal-card">
       <h2 class="modal-title">修改密碼</h2>
       <p class="modal-body">需至少 12 碼、含大／小寫／數字／符號至少 3 類，不可與預設密碼或帳號相同。送出後將再次呼叫 Passkey 驗證。</p>
+      <div id="currentPwdWrap" class="hidden">
+        <label for="currentPwd">目前預設密碼</label>
+        <input type="password" id="currentPwd" autocomplete="current-password" placeholder="請輸入預設密碼" />
+      </div>
       <label for="newPwd">新密碼</label>
       <input type="password" id="newPwd" autocomplete="new-password" />
       <label for="confirmPwd">確認新密碼</label>
@@ -605,9 +609,21 @@
     document.getElementById('btnBindPasskey').addEventListener('click', handleBindPasskey);
     document.getElementById('btnLogout').addEventListener('click', handleLogout);
     document.getElementById('btnOpenChangePwd').addEventListener('click', () => {
+      const isDefault = Boolean(state.session && state.session.mustChangePassword);
+      document.getElementById('currentPwdWrap').classList.toggle('hidden', !isDefault);
+      document.getElementById('currentPwd').value = '';
+      document.getElementById('newPwd').value = '';
+      document.getElementById('confirmPwd').value = '';
+      document.querySelector('#pwdModal .modal-body').textContent = isDefault
+        ? '首次／預設密碼修改免 Passkey：需輸入目前預設密碼，且新密碼至少 12 碼、含 3 類字元、不可與帳號或預設密碼相同。完成後可選擇綁定 Passkey。'
+        : '需至少 12 碼、含大／小寫／數字／符號至少 3 類，不可與預設密碼或帳號相同。送出後將再次呼叫 Passkey 驗證。';
+      document.getElementById('btnSubmitPwd').textContent = isDefault
+        ? '確認修改預設密碼'
+        : 'Passkey 確認並更新';
       setStatus('pwdModalStatus', '');
       document.getElementById('pwdModal').classList.add('open');
     });
+
     document.getElementById('btnCancelPwd').addEventListener('click', () => {
       document.getElementById('pwdModal').classList.remove('open');
     });
