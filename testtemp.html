@@ -217,7 +217,7 @@
   <!-- 正式系統畫面 -->
   <section id="appView" class="card wide hidden">
     <div id="mustChangeBanner" class="warn-banner hidden">
-      帳號目前仍為預設密碼狀態（MUST_CHANGE_PASSWORD），請盡快修改為高強度密碼；修改密碼時需再次驗證 Passkey。
+      帳號目前仍為預設密碼狀態（MUST_CHANGE_PASSWORD），請先修改預設密碼（免 Passkey）；改為非預設密碼後即可選擇綁定 Passkey。
     </div>
 
     <div class="sys-header">
@@ -280,7 +280,6 @@
   </div>
 
   <script>
-    // 手動調整參數集中區（資安警告：前端不得存放 HMAC 密鑰）
     const APP_CONFIG = Object.freeze({
       WORKER_URL: 'https://passkey-gas.ectorliu.workers.dev/',
       RP_NAME: '企業內部系統',
@@ -383,6 +382,9 @@
 
       document.getElementById('mustChangeBanner').classList.toggle('hidden', !s.mustChangePassword);
       document.getElementById('fullSystemFeatures').classList.toggle('hidden', isPwdMustChange);
+      document.getElementById('btnOpenChangePwd').textContent = s.mustChangePassword
+        ? '修改預設密碼（免 Passkey）'
+        : '修改密碼（需 Passkey 二次確認）';
       document.getElementById('btnBindPasskey').classList.toggle('hidden', !s.regTicket || s.mustChangePassword);
       document.getElementById('sysModeDesc').textContent = isPwdMustChange
         ? '目前為預設密碼受限狀態，請先修改密碼後再使用正式區功能'
@@ -390,7 +392,7 @@
 
       if (triggerPopup && s.mustChangePassword && !state.remindedThisLogin) {
         state.remindedThisLogin = true;
-        showInfo('提醒：請修改預設密碼', '你的帳號仍為預設密碼狀態（MUST_CHANGE_PASSWORD），每次登入都會提醒；修改密碼時需再次驗證 Passkey。');
+        showInfo('提醒：請修改預設密碼', '你的帳號仍為預設密碼狀態（MUST_CHANGE_PASSWORD），首次修改預設密碼免 Passkey；改為非預設密碼後即可綁定 Passkey。');
       }
     }
 
@@ -480,7 +482,7 @@
 
     async function handleBindPasskey() {
       if (!state.session || !state.session.regTicket) {
-        showInfo('無法綁定', '請先以非預設密碼登入後再綁定 Passkey。');
+        showInfo('無法綁定', '請先以非預設密碼登入或完成預設密碼修改後再綁定 Passkey。');
         return;
       }
       const btn = document.getElementById('btnBindPasskey');
@@ -529,8 +531,15 @@
     async function handleSubmitChangePassword() {
       const s = state.session;
       if (!s) return;
+      const isDefault = Boolean(s.mustChangePassword);
+      const currentPwd = document.getElementById('currentPwd').value;
       const newPwd = document.getElementById('newPwd').value;
       const confirmPwd = document.getElementById('confirmPwd').value;
+
+      if (isDefault && !currentPwd) {
+        setStatus('pwdModalStatus', '請輸入目前預設密碼', true);
+        return;
+      }
       const errMsg = validateStrongPasswordClient(newPwd, s.userName);
       if (errMsg) { setStatus('pwdModalStatus', errMsg, true); return; }
       if (newPwd !== confirmPwd) { setStatus('pwdModalStatus', '兩次輸入的新密碼不一致', true); return; }
@@ -538,47 +547,60 @@
       const btn = document.getElementById('btnSubmitPwd');
       btn.disabled = true;
       try {
-        const listRes = await callWorker({ action: 'list_credentials', userName: s.userName });
-        const creds = listRes.list || [];
-        if (creds.length === 0) throw new Error('此帳號尚未綁定 Passkey，無法進行二次確認');
+        let res;
+        if (isDefault) {
+          res = await callWorker({
+            action: 'change_default_password',
+            userName: s.userName,
+            currentPassword: currentPwd,
+            newPassword: newPwd
+          });
+        } else {
+          const listRes = await callWorker({ action: 'list_credentials', userName: s.userName });
+          const creds = listRes.list || [];
+          if (creds.length === 0) throw new Error('此帳號尚未綁定 Passkey，無法進行二次確認');
 
-        const { challenge } = await callWorker({
-          action: 'get_challenge',
-          purpose: 'reauth_password',
-          userName: s.userName
-        });
+          const { challenge } = await callWorker({
+            action: 'get_challenge',
+            purpose: 'reauth_password',
+            userName: s.userName
+          });
 
-        const assertion = await navigator.credentials.get({
-          publicKey: {
-            challenge: base64UrlToBuf(challenge),
-            allowCredentials: creds.map(c => ({ id: base64UrlToBuf(c.id), type: 'public-key' })),
-            userVerification: 'required',
-            timeout: APP_CONFIG.TIMEOUT_MS
-          }
-        });
+          const assertion = await navigator.credentials.get({
+            publicKey: {
+              challenge: base64UrlToBuf(challenge),
+              allowCredentials: creds.map(c => ({ id: base64UrlToBuf(c.id), type: 'public-key' })),
+              userVerification: 'required',
+              timeout: APP_CONFIG.TIMEOUT_MS
+            }
+          });
 
-        const res = await callWorker({
-          action: 'reauth_change_password',
-          userName: s.userName,
-          reauthChallenge: challenge,
-          newPassword: newPwd,
-          assertion: {
-            id: bufToBase64Url(assertion.rawId),
-            clientDataJSON: bufToBase64Url(assertion.response.clientDataJSON),
-            authenticatorData: bufToBase64Url(assertion.response.authenticatorData),
-            signature: bufToBase64Url(assertion.response.signature)
-          }
-        });
+          res = await callWorker({
+            action: 'reauth_change_password',
+            userName: s.userName,
+            reauthChallenge: challenge,
+            newPassword: newPwd,
+            assertion: {
+              id: bufToBase64Url(assertion.rawId),
+              clientDataJSON: bufToBase64Url(assertion.response.clientDataJSON),
+              authenticatorData: bufToBase64Url(assertion.response.authenticatorData),
+              signature: bufToBase64Url(assertion.response.signature)
+            }
+          });
+        }
 
         s.authState = res.authState || 'ACTIVE';
         s.mustChangePassword = false;
         s.regTicket = res.regTicket || '';
+        document.getElementById('currentPwd').value = '';
         document.getElementById('newPwd').value = '';
         document.getElementById('confirmPwd').value = '';
         document.getElementById('pwdModal').classList.remove('open');
         setStatus('pwdModalStatus', '');
         renderSessionView(false);
-        setStatus('appStatus', '密碼已更新為高強度密碼並解除預設密碼提醒。', false);
+        setStatus('appStatus', isDefault
+          ? '預設密碼已更新為 ACTIVE；你現在可選擇「註冊／綁定 Passkey」，或繼續使用帳密登入。'
+          : '密碼已更新為高強度密碼並解除預設密碼提醒。', false);
       } catch (err) {
         setStatus('pwdModalStatus', err.message || String(err), true);
       } finally {
@@ -623,7 +645,6 @@
       setStatus('pwdModalStatus', '');
       document.getElementById('pwdModal').classList.add('open');
     });
-
     document.getElementById('btnCancelPwd').addEventListener('click', () => {
       document.getElementById('pwdModal').classList.remove('open');
     });
