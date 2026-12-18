@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Passkey 登入測試</title>
+  <title>企業系統登入</title>
   <style>
     :root {
       --font-scale: 1;
-      --bg: #f4f6f9;
+      --bg: #f3f4f6;
       --card: #ffffff;
-      --text: #1f2937;
+      --text: #111827;
       --muted: #6b7280;
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
@@ -18,13 +18,11 @@
       --danger: #dc2626;
       --border: #d1d5db;
     }
-    html {
-      font-size: calc(16px * var(--font-scale));
-    }
+    html { font-size: calc(16px * var(--font-scale)); }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 4.5rem 1rem 1.5rem;
+      padding: 4.5rem 1rem 2rem;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -53,22 +51,21 @@
       color: var(--text);
       cursor: pointer;
     }
-    .font-switcher button.active {
-      background: var(--primary);
-      color: #fff;
-    }
-    .container {
-      max-width: 42rem;
+    .font-switcher button.active { background: var(--primary); color: #fff; }
+    .card {
+      max-width: 28rem;
       margin: 0 auto;
       background: var(--card);
-      border-radius: 0.75rem;
-      padding: 1.5rem;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      border-radius: 0.875rem;
+      padding: 1.75rem;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
     }
-    h1 { margin: 0 0 0.5rem; font-size: 1.4rem; }
+    .card.wide { max-width: 44rem; }
+    .hidden { display: none !important; }
+    h1 { margin: 0 0 0.35rem; font-size: 1.4rem; }
     .subtitle { margin: 0 0 1.25rem; color: var(--muted); font-size: 0.92rem; }
-    label { display: block; font-weight: 600; margin-bottom: 0.4rem; font-size: 0.95rem; }
-    input[type="text"] {
+    label { display: block; font-weight: 600; margin-bottom: 0.35rem; font-size: 0.95rem; }
+    input[type="text"], input[type="password"] {
       width: 100%;
       padding: 0.75rem;
       font-size: 1rem;
@@ -76,15 +73,10 @@
       border-radius: 0.5rem;
       margin-bottom: 1rem;
     }
-    .btn-group {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.625rem;
-      margin-bottom: 1.25rem;
-    }
-    button.action-btn {
-      padding: 0.75rem 0.875rem;
-      font-size: 0.95rem;
+    .btn {
+      width: 100%;
+      padding: 0.8rem 1rem;
+      font-size: 1rem;
       font-weight: 600;
       border: none;
       border-radius: 0.5rem;
@@ -92,40 +84,67 @@
       color: #fff;
       background: var(--primary);
     }
-    button.action-btn:hover { background: var(--primary-hover); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-success { background: var(--success) !important; }
-    .btn-secondary { background: var(--secondary) !important; }
-    .btn-danger { background: var(--danger) !important; }
-    .section-title { font-weight: 600; font-size: 0.95rem; margin: 1rem 0 0.5rem; }
-    #credList {
-      list-style: none;
-      padding: 0;
-      margin: 0 0 1rem;
-      border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      background: #fafafa;
-      font-size: 0.875rem;
+    .btn:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-success { background: var(--success); }
+    .btn-secondary { background: var(--secondary); }
+    .btn-danger { background: var(--danger); }
+    .btn-link {
+      display: block;
+      width: 100%;
+      margin-top: 0.75rem;
+      padding: 0.5rem;
+      background: transparent;
+      border: none;
+      color: var(--primary);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
     }
-    #credList li {
-      padding: 0.625rem 0.75rem;
+    .status-msg {
+      margin-top: 0.875rem;
+      padding: 0.7rem 0.85rem;
+      border-radius: 0.5rem;
+      font-size: 0.9rem;
+      word-break: break-word;
+    }
+    .status-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .status-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .sys-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding-bottom: 1rem;
+      margin-bottom: 1rem;
       border-bottom: 1px solid #e5e7eb;
-      word-break: break-all;
     }
-    #credList li:last-child { border-bottom: none; }
-    .cred-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.2rem; }
-    #logBox {
-      background: #111827;
-      color: #e5e7eb;
-      padding: 0.75rem;
-      border-radius: 0.5rem;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
       font-size: 0.82rem;
-      white-space: pre-wrap;
-      word-break: break-all;
-      max-height: 16rem;
-      overflow-y: auto;
+      font-weight: 600;
+      background: #dbeafe;
+      color: #1e40af;
     }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .info-box {
+      padding: 0.85rem;
+      border: 1px solid #e5e7eb;
+      border-radius: 0.5rem;
+      background: #f9fafb;
+    }
+    .info-label { font-size: 0.82rem; color: var(--muted); }
+    .info-val { font-size: 0.98rem; font-weight: 600; margin-top: 0.2rem; word-break: break-all; }
+    .sys-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+    .sys-actions .btn { flex: 1 1 12rem; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -139,18 +158,16 @@
     .modal-backdrop.open { display: flex; }
     .modal-card {
       width: 100%;
-      max-width: 26rem;
+      max-width: 24rem;
       background: var(--card);
       border-radius: 0.75rem;
       padding: 1.25rem;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
     }
     .modal-title { margin: 0 0 0.5rem; font-size: 1.1rem; font-weight: 700; }
-    .modal-body { margin: 0 0 1.25rem; font-size: 0.95rem; color: var(--text); }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+    .modal-body { margin: 0 0 1rem; font-size: 0.95rem; }
     @media (max-width: 36rem) {
-      .container { padding: 1rem; }
-      .btn-group { grid-template-columns: 1fr; }
+      .info-grid { grid-template-columns: 1fr; }
+      .card { padding: 1.25rem; }
     }
   </style>
 </head>
@@ -161,70 +178,98 @@
     <button type="button" data-scale="1.15">大</button>
   </div>
 
-  <div class="container">
-    <h1>Passkey 登入測試</h1>
-    <p class="subtitle">GitHub Pages → Cloudflare Worker → Google Apps Script</p>
+  <!-- 畫面 1：登入畫面 -->
+  <section id="loginView" class="card">
+    <h1>系統登入</h1>
+    <p id="loginSubtitle" class="subtitle">請選擇登入方式進入系統</p>
 
-    <label for="username">帳號（Email 或識別名稱）</label>
-    <input type="text" id="username" value="demo@example.com" />
-
-    <div class="btn-group">
-      <button type="button" id="btnRegister" class="action-btn">註冊 Passkey</button>
-      <button type="button" id="btnLogin" class="action-btn btn-success">使用 Passkey 登入</button>
-      <button type="button" id="btnList" class="action-btn btn-secondary">重新整理憑證清單</button>
-      <button type="button" id="btnClear" class="action-btn btn-danger">清除測試憑證</button>
+    <div id="passkeyPanel" class="hidden">
+      <button type="button" id="btnPasskeyLogin" class="btn btn-success">使用 Passkey 快速登入</button>
+      <button type="button" id="btnSwitchToPwd" class="btn-link">改用帳號密碼登入</button>
     </div>
 
-    <div class="section-title">已註冊的憑證清單（<span id="credCount">0</span>）</div>
-    <ul id="credList"></ul>
+    <div id="passwordPanel">
+      <label for="inputUser">帳號</label>
+      <input type="text" id="inputUser" autocomplete="username" placeholder="demo@example.com" />
+      <label for="inputPwd">密碼</label>
+      <input type="password" id="inputPwd" autocomplete="current-password" placeholder="請輸入密碼" />
+      <button type="button" id="btnPwdLogin" class="btn">帳號密碼登入</button>
+      <button type="button" id="btnSwitchToPasskey" class="btn-link hidden">改用 Passkey 登入</button>
+    </div>
 
-    <div class="section-title">執行日誌</div>
-    <div id="logBox">等待操作...</div>
-  </div>
+    <div id="loginStatus" class="status-msg hidden"></div>
+  </section>
 
-  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-card">
-      <h2 id="modalTitle" class="modal-title">確認操作</h2>
-      <p id="modalMessage" class="modal-body"></p>
-      <div class="modal-actions">
-        <button type="button" id="modalCancel" class="action-btn btn-secondary">取消</button>
-        <button type="button" id="modalOk" class="action-btn btn-danger">確定清除</button>
+  <!-- 畫面 2：登入成功後之正式系統畫面 -->
+  <section id="appView" class="card wide hidden">
+    <div class="sys-header">
+      <div>
+        <h1>歡迎進入系統</h1>
+        <p class="subtitle" style="margin:0;">身分驗證通過，所有登入紀錄已同步寫入 Google 工作表</p>
       </div>
+      <span id="badgeMethod" class="badge"></span>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-box">
+        <div class="info-label">登入帳號</div>
+        <div id="sysUser" class="info-val"></div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">顯示名稱</div>
+        <div id="sysDisplayName" class="info-val"></div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">登入時間（Asia/Taipei）</div>
+        <div id="sysLoginTime" class="info-val"></div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">Passkey 綁定狀態</div>
+        <div id="sysPasskeyState" class="info-val"></div>
+      </div>
+    </div>
+
+    <div class="sys-actions">
+      <button type="button" id="btnBindPasskey" class="btn btn-success hidden">註冊／綁定 Passkey</button>
+      <button type="button" id="btnLogout" class="btn btn-secondary">登出系統</button>
+    </div>
+
+    <div id="appStatus" class="status-msg hidden"></div>
+  </section>
+
+  <div id="infoModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 id="modalTitle" class="modal-title">提示</h2>
+      <p id="modalBody" class="modal-body"></p>
+      <button type="button" id="modalClose" class="btn">確定</button>
     </div>
   </div>
 
   <script>
     // 手動調整參數集中區（資安警告：前端不得存放 HMAC 密鑰）
     const APP_CONFIG = Object.freeze({
-      WORKER_URL: 'https://passkey-gas.ectorliu.workers.dev/', // 字串，需含結尾斜線或有效 HTTPS 端點
-      RP_NAME: 'Passkey + Worker + GAS', // 字串，WebAuthn RP 顯示名稱
-      TIMEOUT_MS: 60000, // 毫秒，WebAuthn 逾時
-      TIME_ZONE: 'Asia/Taipei' // IANA 時區，固定輸出 YYYY/MM/DD HH:mm:ss
+      WORKER_URL: 'https://passkey-gas.ectorliu.workers.dev/',
+      RP_NAME: '企業內部系統',
+      TIMEOUT_MS: 60000,
+      STORAGE_PASSKEY_FLAG: 'sys_has_passkey_v1',
+      STORAGE_LAST_USER: 'sys_last_user_v1'
     });
 
-    let cachedCreds = [];
-    let hasLog = false;
+    const state = {
+      session: null // { userName, displayName, method, loginTime, regTicket, passkeyCount }
+    };
 
-    function formatTaipeiTime(date = new Date()) {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: APP_CONFIG.TIME_ZONE,
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit',
-        hour12: false
-      }).formatToParts(date);
-      const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
-      return `${map.year}/${map.month}/${map.day} ${map.hour}:${map.minute}:${map.second}`;
+    function setStatus(id, msg, isError = false) {
+      const el = document.getElementById(id);
+      if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
+      el.textContent = msg;
+      el.className = 'status-msg ' + (isError ? 'status-err' : 'status-ok');
     }
 
-    function log(msg, isError = false) {
-      const box = document.getElementById('logBox');
-      const line = `[${formatTaipeiTime()}] ${isError ? 'ERR' : 'OK'} ${msg}`;
-      box.textContent = hasLog ? `${line}\n${box.textContent}` : line;
-      hasLog = true;
-    }
-
-    function setButtonsDisabled(disabled) {
-      document.querySelectorAll('.action-btn').forEach(btn => { btn.disabled = disabled; });
+    function showModal(title, body) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').textContent = body;
+      document.getElementById('infoModal').classList.add('open');
     }
 
     function randomBytes(len) {
@@ -256,179 +301,212 @@
       });
       const text = await res.text();
       let data;
-      try {
-        data = JSON.parse(text);
-      } catch (_) {
-        throw new Error(`Worker 回傳非 JSON (HTTP ${res.status}): ${text.slice(0, 120)}`);
+      try { data = JSON.parse(text); } catch (_) {
+        throw new Error(`伺服器回傳非 JSON (HTTP ${res.status})`);
       }
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || `Worker 請求失敗 (HTTP ${res.status})`);
-      }
+      if (!res.ok || !data.ok) throw new Error(data.error || `請求失敗 (HTTP ${res.status})`);
       return data;
     }
 
-    function renderCredList(list) {
-      cachedCreds = Array.isArray(list) ? list : [];
-      document.getElementById('credCount').textContent = String(cachedCreds.length);
-      const ul = document.getElementById('credList');
-      ul.replaceChildren();
+    function setLoginMode(mode) {
+      const passkeyPanel = document.getElementById('passkeyPanel');
+      const pwdPanel = document.getElementById('passwordPanel');
+      const subtitle = document.getElementById('loginSubtitle');
+      const canUsePasskey = Boolean(window.PublicKeyCredential);
+      document.getElementById('btnSwitchToPasskey').classList.toggle('hidden', !canUsePasskey);
 
-      if (cachedCreds.length === 0) {
-        const li = document.createElement('li');
-        li.textContent = '尚無已註冊的憑證';
-        ul.appendChild(li);
+      if (mode === 'passkey' && canUsePasskey) {
+        passkeyPanel.classList.remove('hidden');
+        pwdPanel.classList.add('hidden');
+        subtitle.textContent = '已偵測到綁定紀錄，預設使用 Passkey 登入';
+      } else {
+        passkeyPanel.classList.add('hidden');
+        pwdPanel.classList.remove('hidden');
+        subtitle.textContent = '首次使用請以帳號密碼登入，登入後可綁定 Passkey';
+      }
+      setStatus('loginStatus', '');
+    }
+
+    function enterSystem(sessionData) {
+      state.session = sessionData;
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+
+      document.getElementById('badgeMethod').textContent = sessionData.method === 'PASSKEY' ? 'Passkey 登入' : '帳密登入';
+      document.getElementById('sysUser').textContent = sessionData.userName;
+      document.getElementById('sysDisplayName').textContent = sessionData.displayName || sessionData.userName;
+      document.getElementById('sysLoginTime').textContent = sessionData.loginTime;
+      document.getElementById('sysPasskeyState').textContent = sessionData.passkeyCount > 0 ? `已綁定（${sessionData.passkeyCount} 組）` : '尚未綁定';
+
+      // 僅帳密登入且持有 regTicket 時顯示綁定按鈕
+      document.getElementById('btnBindPasskey').classList.toggle('hidden', !sessionData.regTicket);
+      setStatus('appStatus', '');
+    }
+
+    async function handlePasswordLogin() {
+      const userName = document.getElementById('inputUser').value.trim();
+      const password = document.getElementById('inputPwd').value;
+      if (!userName || !password) {
+        setStatus('loginStatus', '請輸入帳號與密碼', true);
         return;
       }
-
-      cachedCreds.forEach(c => {
-        const li = document.createElement('li');
-        const nameEl = document.createElement('strong');
-        nameEl.textContent = c.userName || '';
-        const idEl = document.createElement('div');
-        idEl.className = 'cred-meta';
-        idEl.textContent = `ID: ${c.id || ''}`;
-        const metaEl = document.createElement('div');
-        metaEl.className = 'cred-meta';
-        metaEl.textContent = `Alg: ${c.alg ?? -7} | signCount: ${c.signCount ?? 0}`;
-        li.append(nameEl, idEl, metaEl);
-        ul.appendChild(li);
-      });
-    }
-
-    function openConfirmModal(title, message) {
-      return new Promise(resolve => {
-        const modal = document.getElementById('confirmModal');
-        const okBtn = document.getElementById('modalOk');
-        const cancelBtn = document.getElementById('modalCancel');
-        document.getElementById('modalTitle').textContent = title;
-        document.getElementById('modalMessage').textContent = message;
-        modal.classList.add('open');
-
-        const cleanup = result => {
-          modal.classList.remove('open');
-          okBtn.removeEventListener('click', onOk);
-          cancelBtn.removeEventListener('click', onCancel);
-          resolve(result);
-        };
-        const onOk = () => cleanup(true);
-        const onCancel = () => cleanup(false);
-
-        okBtn.addEventListener('click', onOk);
-        cancelBtn.addEventListener('click', onCancel);
-      });
-    }
-
-    async function loadCredentials() {
-      const data = await callWorker({ action: 'list_credentials' });
-      renderCredList(data.list);
-      log(`已讀取 ${cachedCreds.length} 筆憑證`);
-      return cachedCreds;
-    }
-
-    async function registerWithWorker() {
-      if (!window.PublicKeyCredential) throw new Error('此瀏覽器不支援 WebAuthn / Passkey');
-      const userName = document.getElementById('username').value.trim() || 'demo@example.com';
-      const { challenge } = await callWorker({ action: 'get_challenge', purpose: 'register', userName });
-
-      const cred = await navigator.credentials.create({
-        publicKey: {
-          challenge: base64UrlToBuf(challenge),
-          rp: { name: APP_CONFIG.RP_NAME },
-          user: { id: randomBytes(16), name: userName, displayName: userName },
-          pubKeyCredParams: [
-            { type: 'public-key', alg: -7 },
-            { type: 'public-key', alg: -257 }
-          ],
-          authenticatorSelection: { userVerification: 'preferred' },
-          timeout: APP_CONFIG.TIMEOUT_MS
-        }
-      });
-
-      const spkiBuf = cred.response.getPublicKey ? cred.response.getPublicKey() : null;
-      if (!spkiBuf) throw new Error('此瀏覽器不支援 cred.response.getPublicKey()');
-      const alg = cred.response.getPublicKeyAlgorithm ? cred.response.getPublicKeyAlgorithm() : -7;
-
-      const data = await callWorker({
-        action: 'register_verify',
-        challenge,
-        id: bufToBase64Url(cred.rawId),
-        userName,
-        publicKeySpki: bufToBase64Url(spkiBuf),
-        alg,
-        signCount: 0
-      });
-
-      renderCredList(data.list);
-      log(`註冊成功：${userName} (alg=${alg})`);
-    }
-
-    async function loginWithWorker() {
-      if (!window.PublicKeyCredential) throw new Error('此瀏覽器不支援 WebAuthn / Passkey');
-      if (cachedCreds.length === 0) await loadCredentials();
-      if (cachedCreds.length === 0) throw new Error('尚無已註冊的 Passkey 憑證');
-
-      const { challenge } = await callWorker({ action: 'get_challenge', purpose: 'login' });
-      const assertion = await navigator.credentials.get({
-        publicKey: {
-          challenge: base64UrlToBuf(challenge),
-          allowCredentials: cachedCreds.map(c => ({ id: base64UrlToBuf(c.id), type: 'public-key' })),
-          userVerification: 'preferred',
-          timeout: APP_CONFIG.TIMEOUT_MS
-        }
-      });
-
-      const res = await callWorker({
-        action: 'login_verify',
-        challenge,
-        assertion: {
-          id: bufToBase64Url(assertion.rawId),
-          clientDataJSON: bufToBase64Url(assertion.response.clientDataJSON),
-          authenticatorData: bufToBase64Url(assertion.response.authenticatorData),
-          signature: bufToBase64Url(assertion.response.signature)
-        }
-      });
-
-      log(`登入驗章通過：${res.userName} (newSignCount=${res.newSignCount})`);
-      await loadCredentials();
-    }
-
-    async function clearCredentials() {
-      const confirmed = await openConfirmModal(
-        '清除測試憑證',
-        '確定要清除所有已註冊的測試 Passkey 憑證嗎？此操作無法復原。'
-      );
-      if (!confirmed) return;
-      const data = await callWorker({ action: 'clear_credentials' });
-      renderCredList(data.list);
-      log('已清除所有測試憑證');
-    }
-
-    async function runTask(fn) {
-      setButtonsDisabled(true);
+      const btn = document.getElementById('btnPwdLogin');
+      btn.disabled = true;
       try {
-        await fn();
+        const res = await callWorker({ action: 'login_password', userName, password });
+        localStorage.setItem(APP_CONFIG.STORAGE_LAST_USER, res.userName);
+        if (res.hasPasskey) localStorage.setItem(APP_CONFIG.STORAGE_PASSKEY_FLAG, '1');
+        document.getElementById('inputPwd').value = '';
+        enterSystem({
+          userName: res.userName,
+          displayName: res.displayName,
+          method: 'PASSWORD',
+          loginTime: res.loginTime,
+          regTicket: res.regTicket,
+          passkeyCount: res.passkeyCount || 0
+        });
       } catch (err) {
-        log(err.message || String(err), true);
+        setStatus('loginStatus', err.message || String(err), true);
       } finally {
-        setButtonsDisabled(false);
+        btn.disabled = false;
       }
+    }
+
+    async function handlePasskeyLogin() {
+      const btn = document.getElementById('btnPasskeyLogin');
+      btn.disabled = true;
+      try {
+        if (!window.PublicKeyCredential) throw new Error('此瀏覽器不支援 Passkey');
+        const listRes = await callWorker({ action: 'list_credentials' });
+        const creds = listRes.list || [];
+        if (creds.length === 0) throw new Error('系統尚無已註冊的 Passkey，請改用帳密登入');
+
+        const { challenge } = await callWorker({ action: 'get_challenge', purpose: 'login' });
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge: base64UrlToBuf(challenge),
+            allowCredentials: creds.map(c => ({ id: base64UrlToBuf(c.id), type: 'public-key' })),
+            userVerification: 'preferred',
+            timeout: APP_CONFIG.TIMEOUT_MS
+          }
+        });
+
+        const res = await callWorker({
+          action: 'login_verify',
+          challenge,
+          assertion: {
+            id: bufToBase64Url(assertion.rawId),
+            clientDataJSON: bufToBase64Url(assertion.response.clientDataJSON),
+            authenticatorData: bufToBase64Url(assertion.response.authenticatorData),
+            signature: bufToBase64Url(assertion.response.signature)
+          }
+        });
+
+        localStorage.setItem(APP_CONFIG.STORAGE_PASSKEY_FLAG, '1');
+        localStorage.setItem(APP_CONFIG.STORAGE_LAST_USER, res.userName);
+        enterSystem({
+          userName: res.userName,
+          displayName: res.displayName,
+          method: 'PASSKEY',
+          loginTime: res.loginTime,
+          regTicket: null,
+          passkeyCount: creds.filter(c => c.userName === res.userName).length || 1
+        });
+      } catch (err) {
+        setStatus('loginStatus', err.message || String(err), true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function handleBindPasskey() {
+      if (!state.session || !state.session.regTicket) {
+        showModal('無法註冊', '請先以帳號密碼重新登入後，再進行 Passkey 註冊。');
+        return;
+      }
+      const btn = document.getElementById('btnBindPasskey');
+      btn.disabled = true;
+      try {
+        if (!window.PublicKeyCredential) throw new Error('此瀏覽器不支援 Passkey');
+        const { challenge } = await callWorker({
+          action: 'get_challenge',
+          purpose: 'register',
+          regTicket: state.session.regTicket
+        });
+
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge: base64UrlToBuf(challenge),
+            rp: { name: APP_CONFIG.RP_NAME },
+            user: {
+              id: randomBytes(16),
+              name: state.session.userName,
+              displayName: state.session.displayName
+            },
+            pubKeyCredParams: [
+              { type: 'public-key', alg: -7 },
+              { type: 'public-key', alg: -257 }
+            ],
+            authenticatorSelection: { userVerification: 'preferred' },
+            timeout: APP_CONFIG.TIMEOUT_MS
+          }
+        });
+
+        const spkiBuf = cred.response.getPublicKey ? cred.response.getPublicKey() : null;
+        if (!spkiBuf) throw new Error('此瀏覽器不支援匯出 SPKI 公鑰');
+        const alg = cred.response.getPublicKeyAlgorithm ? cred.response.getPublicKeyAlgorithm() : -7;
+
+        const res = await callWorker({
+          action: 'register_verify',
+          regTicket: state.session.regTicket,
+          challenge,
+          id: bufToBase64Url(cred.rawId),
+          publicKeySpki: bufToBase64Url(spkiBuf),
+          alg,
+          signCount: 0
+        });
+
+        state.session.regTicket = null;
+        state.session.passkeyCount = res.passkeyCount || 1;
+        localStorage.setItem(APP_CONFIG.STORAGE_PASSKEY_FLAG, '1');
+        document.getElementById('sysPasskeyState').textContent = `已綁定（${state.session.passkeyCount} 組）`;
+        document.getElementById('btnBindPasskey').classList.add('hidden');
+        setStatus('appStatus', 'Passkey 綁定成功！下次開啟將預設使用 Passkey 登入。', false);
+      } catch (err) {
+        setStatus('appStatus', err.message || String(err), true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function handleLogout() {
+      state.session = null;
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+      const preferPasskey = localStorage.getItem(APP_CONFIG.STORAGE_PASSKEY_FLAG) === '1';
+      setLoginMode(preferPasskey ? 'passkey' : 'password');
     }
 
     document.querySelectorAll('.font-switcher button').forEach(btn => {
       btn.addEventListener('click', () => {
-        const scale = btn.dataset.scale || '1';
-        document.documentElement.style.setProperty('--font-scale', scale);
+        document.documentElement.style.setProperty('--font-scale', btn.dataset.scale || '1');
         document.querySelectorAll('.font-switcher button').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
       });
     });
 
-    document.getElementById('btnRegister').addEventListener('click', () => runTask(registerWithWorker));
-    document.getElementById('btnLogin').addEventListener('click', () => runTask(loginWithWorker));
-    document.getElementById('btnList').addEventListener('click', () => runTask(loadCredentials));
-    document.getElementById('btnClear').addEventListener('click', () => runTask(clearCredentials));
+    document.getElementById('btnPwdLogin').addEventListener('click', handlePasswordLogin);
+    document.getElementById('btnPasskeyLogin').addEventListener('click', handlePasskeyLogin);
+    document.getElementById('btnSwitchToPwd').addEventListener('click', () => setLoginMode('password'));
+    document.getElementById('btnSwitchToPasskey').addEventListener('click', () => setLoginMode('passkey'));
+    document.getElementById('btnBindPasskey').addEventListener('click', handleBindPasskey);
+    document.getElementById('btnLogout').addEventListener('click', handleLogout);
+    document.getElementById('modalClose').addEventListener('click', () => {
+      document.getElementById('infoModal').classList.remove('open');
+    });
 
-    runTask(loadCredentials);
+    document.getElementById('inputUser').value = localStorage.getItem(APP_CONFIG.STORAGE_LAST_USER) || '';
+    setLoginMode(localStorage.getItem(APP_CONFIG.STORAGE_PASSKEY_FLAG) === '1' ? 'passkey' : 'password');
   </script>
 </body>
 </html>
